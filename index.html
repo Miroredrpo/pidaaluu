@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SORRY - 3D Interactive Apology</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow-x: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 70vh;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #button-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            padding: 40px 20px;
+            min-height: 150px;
+            flex-direction: row;
+            transition: flex-direction 0.3s ease;
+        }
+
+        .btn {
+            padding: 20px 50px;
+            font-size: 20px;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            position: relative;
+            z-index: 10;
+        }
+
+        #btnYes {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            order: 1;
+        }
+
+        #btnYes:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 12px 30px rgba(17, 153, 142, 0.6),
+                        0 0 30px rgba(56, 239, 125, 0.5);
+        }
+
+        #btnNo {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+            order: 2;
+        }
+
+        #btnNo:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 12px 30px rgba(235, 51, 73, 0.6);
+        }
+
+        #message {
+            text-align: center;
+            font-size: 28px;
+            color: white;
+            padding: 20px;
+            opacity: 0;
+            transition: opacity 0.8s ease;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            font-weight: bold;
+        }
+
+        #message.show {
+            opacity: 1;
+        }
+
+        .reversed {
+            flex-direction: row-reverse !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="button-container">
+        <button class="btn" id="btnYes">Apology Accepted</button>
+        <button class="btn" id="btnNo">Not Accepted</button>
+    </div>
+    <div id="message"></div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+        import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        // Scene setup
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a2e);
+        scene.fog = new THREE.Fog(0x1a1a2e, 10, 50);
+
+        // Camera
+        const camera = new THREE.PerspectiveCamera(
+            75,
+            container.clientWidth / container.clientHeight,
+            0.1,
+            1000
+        );
+        camera.position.set(0, 0, 15);
+
+        // Renderer
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+        directionalLight.position.set(5, 10, 7);
+        directionalLight.castShadow = true;
+        directionalLight.shadow.mapSize.width = 2048;
+        directionalLight.shadow.mapSize.height = 2048;
+        scene.add(directionalLight);
+
+        const pointLight1 = new THREE.PointLight(0xff00ff, 1, 50);
+        pointLight1.position.set(-10, 5, 5);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0x00ffff, 1, 50);
+        pointLight2.position.set(10, -5, 5);
+        scene.add(pointLight2);
+
+        // OrbitControls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+
+        // Particles
+        const particlesGeometry = new THREE.BufferGeometry();
+        const particlesCount = 1000;
+        const posArray = new Float32Array(particlesCount * 3);
+
+        for (let i = 0; i < particlesCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 50;
+        }
+
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMaterial = new THREE.PointsMaterial({
+            size: 0.1,
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.6,
+            blending: THREE.AdditiveBlending
+        });
+
+        const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+        scene.add(particlesMesh);
+
+        // Text
+        let textMesh;
+        const loader = new FontLoader();
+        
+        loader.load('https://cdn.jsdelivr.net/npm/three@0.158.0/examples/fonts/helvetiker_bold.typeface.json', function(font) {
+            const textGeometry = new TextGeometry('SORRY', {
+                font: font,
+                size: 2,
+                height: 0.5,
+                curveSegments: 12,
+                bevelEnabled: true,
+                bevelThickness: 0.1,
+                bevelSize: 0.05,
+                bevelOffset: 0,
+                bevelSegments: 5
+            });
+
+            textGeometry.center();
+
+            const textMaterial = new THREE.MeshStandardMaterial({
+                color: 0xffd700,
+                metalness: 0.8,
+                roughness: 0.2,
+                emissive: 0xffa500,
+                emissiveIntensity: 0.3
+            });
+
+            textMesh = new THREE.Mesh(textGeometry, textMaterial);
+            textMesh.castShadow = true;
+            textMesh.receiveShadow = true;
+            scene.add(textMesh);
+        });
+
+        // Post-processing
+        const composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(container.clientWidth, container.clientHeight),
+            1.5,  // strength
+            0.4,  // radius
+            0.85  // threshold
+        );
+        composer.addPass(bloomPass);
+
+        // Animation
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.01;
+
+            // Rotate and float text
+            if (textMesh) {
+                textMesh.rotation.y = Math.sin(time * 0.3) * 0.3;
+                textMesh.rotation.x = Math.cos(time * 0.2) * 0.1;
+                textMesh.position.y = Math.sin(time) * 0.3;
+            }
+
+            // Animate particles
+            particlesMesh.rotation.y += 0.001;
+            const positions = particlesGeometry.attributes.position.array;
+            for (let i = 0; i < positions.length; i += 3) {
+                positions[i + 1] += Math.sin(time + i) * 0.01;
+            }
+            particlesGeometry.attributes.position.needsUpdate = true;
+
+            // Animate lights
+            pointLight1.position.x = Math.sin(time) * 10;
+            pointLight1.position.z = Math.cos(time) * 10;
+            pointLight2.position.x = Math.cos(time) * 10;
+            pointLight2.position.z = Math.sin(time) * 10;
+
+            controls.update();
+            composer.render();
+        }
+
+        animate();
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            composer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        // Discord Webhook URL
+        const DISCORD_WEBHOOK = 'https://discord.com/api/webhooks/1417722501123014813/LlXZQWDvLX7hoh2WnD7lzbPIKukEQsO7MX3-h0s-yqP0yhtxQBtf8laH2BOePZFiIjDx';
+
+        // Function to send message to Discord
+        async function sendToDiscord(response) {
+            const timestamp = new Date().toLocaleString();
+            const embed = {
+                title: "💌 Apology Response Received",
+                description: `**Response:** ${response}`,
+                color: response === "Apology Accepted" ? 0x38ef7d : 0xf45c43,
+                timestamp: new Date().toISOString(),
+                footer: {
+                    text: "SORRY - 3D Interactive Apology"
+                }
+            };
+
+            try {
+                const res = await fetch(DISCORD_WEBHOOK, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        embeds: [embed]
+                    })
+                });
+
+                if (res.ok) {
+                    console.log('Response sent to Discord successfully!');
+                } else {
+                    console.error('Failed to send to Discord:', res.status);
+                }
+            } catch (error) {
+                console.error('Error sending to Discord:', error);
+            }
+        }
+
+        // Button interactions
+        const btnYes = document.getElementById('btnYes');
+        const btnNo = document.getElementById('btnNo');
+        const buttonContainer = document.getElementById('button-container');
+        const message = document.getElementById('message');
+
+        // Special behavior: swap buttons when hovering over "Not Accepted"
+        btnNo.addEventListener('mouseenter', () => {
+            buttonContainer.classList.toggle('reversed');
+        });
+
+        // Click handlers
+        btnYes.addEventListener('click', () => {
+            message.textContent = 'Dhanyawaad Pidaaluuu';
+            message.classList.add('show');
+            sendToDiscord('Apology Accepted');
+        });
+
+        btnNo.addEventListener('click', () => {
+            message.textContent = '';
+            message.classList.add('show');
+            sendToDiscord('Not Accepted');
+        });
+    </script>
+</body>
+</html>
